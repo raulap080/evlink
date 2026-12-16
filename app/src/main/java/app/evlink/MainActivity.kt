@@ -452,7 +452,9 @@ fun DataScreen() {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Dades", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        val ctx = androidx.compose.ui.platform.LocalContext.current
+        val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" }
+        Text("Dades · v$ver", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Card {
             Text("Camps sense identificar", fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
