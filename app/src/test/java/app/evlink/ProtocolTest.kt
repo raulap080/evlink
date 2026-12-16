@@ -70,4 +70,13 @@ class ProtocolTest {
         st[138] = (st[138] + 1).toByte()
         assertEquals(0, Protocol.FrameStream().feed(st).size)
     }
+
+    @Test
+    fun gearLabelFromRawValue() {
+        assertEquals("P", Protocol.gearLabel(785))
+        assertEquals("P", Protocol.gearLabel(801))
+        assertEquals("D", Protocol.gearLabel(1554))
+        assertEquals("…", Protocol.gearLabel(1211))
+        assertEquals("—", Protocol.gearLabel(null))
+    }
 }

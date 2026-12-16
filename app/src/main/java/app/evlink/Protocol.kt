@@ -122,10 +122,22 @@ object Protocol {
             "b22-23" to u16(22),
             "b25" to u8(25),
             "b28-29" to u16(28),
-            "b33" to u8(33),
-            "b34-35" to u16(34),
+            "b33-34" to u16(33),
+            "b35" to u8(35),
         )
         return Status(soc, odo, temps, unknown, f)
+    }
+
+    /**
+     * Marxa P/D (PROVISIONAL): el camp u16 dels bytes 33-34 val ~800 amb la P posada
+     * (785 al 86 %, 793 al 87 %, 801 al 88 %) i ~1554 un cop treta (provat en mode ECO).
+     * Falta confirmar la prova inversa i els modes SPORT/NORMAL.
+     */
+    fun gearLabel(raw: Int?): String = when {
+        raw == null -> "—"
+        raw < 1000 -> "P"
+        raw >= 1400 -> "D"
+        else -> "…"
     }
 
     fun toHex(b: ByteArray, max: Int = Int.MAX_VALUE): String {

@@ -48,6 +48,7 @@ import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateListOf
 import androidx.compose.runtime.mutableStateOf
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
@@ -291,6 +293,33 @@ fun HomeScreen() {
                 Modifier.weight(1f),
             )
         }
+        var tripRef by remember { mutableStateOf(prefs.tripRefTenths) }
+        val tripKm = if (tripRef >= 0) s.odoKm?.let { it - tripRef / 10.0 } else null
+        Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f)) {
+                Tile(
+                    "Trip",
+                    tripKm?.let { String.format(Locale("ca"), "%,.1f km", it.coerceAtLeast(0.0)) } ?: "—",
+                    Modifier.fillMaxWidth(),
+                )
+                Spacer(Modifier.height(6.dp))
+                OutlinedButton(
+                    enabled = s.odoKm != null,
+                    onClick = { s.odoKm?.let { tripRef = Math.round(it * 10).toInt(); prefs.tripRefTenths = tripRef } },
+                ) { Text("Posa el trip a zero", fontSize = 12.sp) }
+            }
+            Column(Modifier.weight(1f)) {
+                Tile(
+                    "Marxa (provisional)",
+                    Protocol.gearLabel(s.gearRaw),
+                    Modifier.fillMaxWidth(),
+                )
+                Text(
+                    s.gearRaw?.let { "valor $it" } ?: "",
+                    color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp),
+                )
+            }
+        }
         if (s.temps.isNotEmpty()) {
             Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                 Tile(
@@ -451,6 +480,13 @@ fun SettingsScreen() {
 @Composable
 fun DataScreen() {
     val s by BikeRepo.state.collectAsStateWithLifecycle()
+    val view = LocalView.current
+    // Mentre veus aquesta pestanya, la pantalla no s'apaga (per poder fer proves amb la moto)
+    DisposableEffect(Unit) {
+        view.keepScreenOn = true
+        onDispose { view.keepScreenOn = false }
+    }
+    val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
     Column(
         Modifier
             .fillMaxSize()
@@ -472,11 +508,51 @@ fun DataScreen() {
             }
         }
         Card {
+            Text("Marca què fas", fontWeight = FontWeight.SemiBold)
+            Text(
+                "Toca el botó just quan fas l'acció. Queda anotat amb l'hora dins els canvis.",
+                color = Muted, fontSize = 12.sp,
+            )
+            Spacer(Modifier.height(8.dp))
+            val marks = listOf(
+                "P posada", "P treta", "SPORT", "NORMAL", "ECO", "Llum",
+                "Clàxon", "Accelero", "Freno", "Aturat", "Cavallet", "Carrego",
+            )
+            marks.chunked(3).forEach { row ->
+                Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    row.forEach { m ->
+                        OutlinedButton(
+                            onClick = { BikeRepo.mark(m) },
+                            modifier = Modifier.weight(1f),
+                            contentPadding = androidx.compose.foundation.layout.PaddingValues(horizontal = 4.dp, vertical = 8.dp),
+                        ) { Text(m, fontSize = 12.sp, maxLines = 1, softWrap = false) }
+                    }
+                    repeat(3 - row.size) { Spacer(Modifier.weight(1f)) }
+                }
+            }
+        }
+        Card {
             Text("Canvis detectats", fontWeight = FontWeight.SemiBold)
-            Text("Bytes de la trama d'estat que canvien (sense temperatures)", color = Muted, fontSize = 12.sp)
+            Text(
+                "Bytes que canvien en qualsevol trama (sense temperatures) i les teves marques ★",
+                color = Muted, fontSize = 12.sp,
+            )
             Spacer(Modifier.height(6.dp))
+            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Button(
+                    onClick = { clipboard.setText(androidx.compose.ui.text.AnnotatedString(BikeRepo.changesDump())) },
+                    colors = ButtonDefaults.buttonColors(containerColor = Lime, contentColor = Bg),
+                ) { Text("Copia els canvis") }
+                OutlinedButton(onClick = { BikeRepo.clearChanges() }) { Text("Esborra") }
+            }
+            Spacer(Modifier.height(8.dp))
             if (s.changes.isEmpty()) Text("Cap canvi encara.", color = Muted, fontSize = 13.sp)
-            s.changes.forEach { Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Muted) }
+            s.changes.take(60).forEach {
+                Text(
+                    it, fontFamily = FontFamily.Monospace, fontSize = 12.sp,
+                    color = if ("★" in it) Lime else Muted,
+                )
+            }
         }
         Card {
             Text("Trames rebudes (${s.rxCount})", fontWeight = FontWeight.SemiBold)
@@ -487,7 +563,6 @@ fun DataScreen() {
                 Text(v, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Muted)
                 Spacer(Modifier.height(6.dp))
             }
-            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
             androidx.compose.material3.Button(onClick = {
                 clipboard.setText(androidx.compose.ui.text.AnnotatedString(BikeRepo.rxDump()))
             }) { Text("Copia les últimes trames") }

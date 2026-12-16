@@ -205,22 +205,31 @@ class BleClient(private val ctx: Context, private val scope: CoroutineScope) {
         }
     }
 
-    private var prevStatus: ByteArray? = null
+    /** Última trama de cada tipus, per detectar canvis entre trames consecutives. */
+    private val prevByKey = HashMap<String, ByteArray>()
 
-    /** Bytes que són temperatures, soroll analògic (28-29) o la suma de control: no els marquem com a canvis. */
-    private val noisy = setOf(10, 11, 15, 16, 17, 18, 28, 29)
+    /** Bytes de la trama d'estat que són temperatures o soroll analògic (28-29): no els marquem. */
+    private val noisyStatus = setOf(10, 11, 15, 16, 17, 18, 28, 29)
 
-    private fun diffStatus(raw: ByteArray) {
-        val prev = prevStatus
-        prevStatus = raw.copyOf()
-        if (prev == null || prev.size != raw.size) return
+    private fun hh(b: Byte) = String.format("%02x", b.toInt() and 0xff)
+
+    /** Detecta canvis de byte en qualsevol tipus de trama (menys la suma de control final). */
+    private fun diffFrame(key: String, raw: ByteArray, isStatus: Boolean) {
+        val prev = prevByKey.put(key, raw.copyOf())
         val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+        if (prev == null) {
+            // Primer cop que veiem aquest tipus de trama: ho anotem (pot ser la de velocitat/potència)
+            if (!isStatus) BikeRepo.addChanges(listOf("$t NOU tipus $key"))
+            return
+        }
+        if (prev.size != raw.size) return
+        val tag = if (isStatus) "" else "[${key.substringBefore(" len")}] "
         val out = mutableListOf<String>()
         for (i in 0 until raw.size - 1) {
-            if (i in noisy) continue
-            if (prev[i] != raw[i]) out.add("$t b$i ${String.format("%02x", prev[i].toInt() and 0xff)}→${String.format("%02x", raw[i].toInt() and 0xff)}")
+            if (isStatus && i in noisyStatus) continue
+            if (prev[i] != raw[i]) out.add("$t $tag" + "b$i ${hh(prev[i])}→${hh(raw[i])}")
         }
-        if (out.isNotEmpty()) BikeRepo.update { it.copy(changes = (out.reversed() + it.changes).take(40)) }
+        BikeRepo.addChanges(out)
     }
 
     private fun onData(value: ByteArray) {
@@ -229,15 +238,17 @@ class BleClient(private val ctx: Context, private val scope: CoroutineScope) {
             val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
             val hex = maskVin(Protocol.toHex(f.raw))
             val key = "v${f.version} cmd ${String.format("%02x", f.cmd)} len ${f.raw.size}"
+            val isStatus = f.cmd == Protocol.CMD_STATUS && f.version == 2
             // Els "batecs" (v1 cmd 51) arriben 2-3 cops per segon: no els desem a la cua perquè no la saturin
             if (!(f.version == 1 && f.cmd == 0x51)) BikeRepo.rxAdd("$t $key $hex")
             BikeRepo.update { it.copy(frames = it.frames + (key to "$t $hex"), rxCount = it.rxCount + 1) }
-            if (f.cmd == Protocol.CMD_STATUS && f.version == 2) {
+            diffFrame(key, f.raw, isStatus)
+            if (isStatus) {
                 val st = Protocol.decodeStatus(f) ?: continue
-                diffStatus(f.raw)
                 BikeRepo.update {
                     it.copy(
                         soc = st.socPercent, odoKm = st.odoKm, temps = st.temps, unknown = st.unknown,
+                        gearRaw = st.unknown["b33-34"],
                         lastStatusMs = System.currentTimeMillis(),
                         lastFrameHex = Protocol.toHex(st.raw, 48),
                     )

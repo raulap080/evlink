@@ -22,5 +22,10 @@ class Prefs(context: Context) {
         get() = sp.getBoolean("keepAlive", false)
         set(v) = sp.edit().putBoolean("keepAlive", v).apply()
 
+    /** Km totals en el moment de posar el trip a zero (en dècimes de km; -1 = sense definir). */
+    var tripRefTenths: Int
+        get() = sp.getInt("tripRef", -1)
+        set(v) = sp.edit().putInt("tripRef", v).apply()
+
     fun isConfigured(): Boolean = address.isNotBlank() && vin.length == 17
 }

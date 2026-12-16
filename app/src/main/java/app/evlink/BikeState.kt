@@ -21,6 +21,8 @@ data class BikeState(
     val frames: Map<String, String> = emptyMap(),
     val rxCount: Int = 0,
     val changes: List<String> = emptyList(),
+    /** Valor cru (u16, bytes 33-34) del qual deduïm la marxa P/D (provisional). */
+    val gearRaw: Int? = null,
 )
 
 /** Estat compartit entre el servei de connexió i la pantalla. */
@@ -36,6 +38,23 @@ object BikeRepo {
 
     @Synchronized
     fun rxDump(): String = rx.joinToString("\n")
+
+    /** Afegeix una línia al registre de canvis (més recent primer). */
+    fun addChanges(lines: List<String>) {
+        if (lines.isEmpty()) return
+        _state.update { it.copy(changes = (lines.reversed() + it.changes).take(150)) }
+    }
+
+    /** Marca manual de l'usuari ("P posada", "SPORT"…) dins el registre de canvis. */
+    fun mark(label: String) {
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+        addChanges(listOf("$t ★ $label"))
+    }
+
+    fun clearChanges() = _state.update { it.copy(changes = emptyList()) }
+
+    /** Tots els canvis i marques, de més antic a més nou, per copiar. */
+    fun changesDump(): String = _state.value.changes.reversed().joinToString("\n")
 
     private val _state = MutableStateFlow(BikeState())
     val state: StateFlow<BikeState> = _state.asStateFlow()
