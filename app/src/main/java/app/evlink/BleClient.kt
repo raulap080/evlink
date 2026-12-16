@@ -208,6 +208,11 @@ class BleClient(private val ctx: Context, private val scope: CoroutineScope) {
     private fun onData(value: ByteArray) {
         lastRxMs = System.currentTimeMillis()
         for (f in stream.feed(value)) {
+            val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+            val hex = maskVin(Protocol.toHex(f.raw))
+            val key = "v${f.version} cmd ${String.format("%02x", f.cmd)} len ${f.raw.size}"
+            BikeRepo.rxAdd("$t $key $hex")
+            BikeRepo.update { it.copy(frames = it.frames + (key to "$t $hex"), rxCount = it.rxCount + 1) }
             if (f.cmd == Protocol.CMD_STATUS && f.version == 2) {
                 val st = Protocol.decodeStatus(f) ?: continue
                 BikeRepo.update {
@@ -219,5 +224,12 @@ class BleClient(private val ctx: Context, private val scope: CoroutineScope) {
                 }
             }
         }
+    }
+
+    /** Substitueix el VIN (en hexadecimal) per "xx" perquè el registre es pugui compartir. */
+    private fun maskVin(hex: String): String {
+        if (vin.isEmpty()) return hex
+        val h = Protocol.toHex(vin.toByteArray(Charsets.US_ASCII))
+        return hex.replace(h, "xx ".repeat(vin.length).trim())
     }
 }

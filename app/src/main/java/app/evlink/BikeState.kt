@@ -17,10 +17,25 @@ data class BikeState(
     val lastStatusMs: Long = 0L,
     val lastFrameHex: String = "",
     val log: List<String> = emptyList(),
+    /** Última trama rebuda de cada tipus (versió/ordre/longitud), amb hora. */
+    val frames: Map<String, String> = emptyMap(),
+    val rxCount: Int = 0,
 )
 
 /** Estat compartit entre el servei de connexió i la pantalla. */
 object BikeRepo {
+    /** Cua de les últimes trames rebudes (VIN emmascarat), per copiar i analitzar. */
+    private val rx = ArrayDeque<String>()
+
+    @Synchronized
+    fun rxAdd(line: String) {
+        rx.addLast(line)
+        while (rx.size > 400) rx.removeFirst()
+    }
+
+    @Synchronized
+    fun rxDump(): String = rx.joinToString("\n")
+
     private val _state = MutableStateFlow(BikeState())
     val state: StateFlow<BikeState> = _state.asStateFlow()
 

@@ -280,18 +280,22 @@ fun HomeScreen() {
                 Modifier.weight(1f),
             )
             Tile(
-                "Autonomia aprox.",
+                "Autonomia (estimada)",
                 s.soc?.let { "~${(it * 0.9).toInt()} km" } ?: "—",
                 Modifier.weight(1f),
             )
         }
         if (s.temps.isNotEmpty()) {
-            Card {
-                Text("Temperatures (experimental)", color = Muted, fontSize = 13.sp)
-                Spacer(Modifier.height(8.dp))
-                Text(
-                    s.temps.joinToString("   ") { if (it != null) "$it °C" else "—" },
-                    fontSize = 17.sp,
+            Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                Tile(
+                    "Temperatura",
+                    s.temps.getOrNull(4)?.let { "$it °C" } ?: "—",
+                    Modifier.weight(1f),
+                )
+                Tile(
+                    "Altres sensors",
+                    s.temps.filterIndexed { i, _ -> i != 4 }.joinToString(" · ") { if (it != null) "$it" else "—" } + " °C",
+                    Modifier.weight(1f),
                 )
             }
         }
@@ -460,6 +464,20 @@ fun DataScreen() {
                 Spacer(Modifier.height(8.dp))
                 Text(s.lastFrameHex, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Muted)
             }
+        }
+        Card {
+            Text("Trames rebudes (${s.rxCount})", fontWeight = FontWeight.SemiBold)
+            Spacer(Modifier.height(6.dp))
+            if (s.frames.isEmpty()) Text("—", color = Muted)
+            s.frames.entries.sortedBy { it.key }.forEach { (k, v) ->
+                Text(k, fontFamily = FontFamily.Monospace, fontSize = 12.sp)
+                Text(v, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Muted)
+                Spacer(Modifier.height(6.dp))
+            }
+            val clipboard = androidx.compose.ui.platform.LocalClipboardManager.current
+            androidx.compose.material3.Button(onClick = {
+                clipboard.setText(androidx.compose.ui.text.AnnotatedString(BikeRepo.rxDump()))
+            }) { Text("Copia les últimes trames") }
         }
         Card {
             Text("Registre", fontWeight = FontWeight.SemiBold)
