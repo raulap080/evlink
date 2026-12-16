@@ -21,8 +21,8 @@ data class BikeState(
     val frames: Map<String, String> = emptyMap(),
     val rxCount: Int = 0,
     val changes: List<String> = emptyList(),
-    /** Valor cru (u16, bytes 33-34) del qual deduïm la marxa P/D (provisional). */
-    val gearRaw: Int? = null,
+    /** Autonomia de la moto en dècimes de km (u16, bytes 33-34). */
+    val rangeTenths: Int? = null,
 )
 
 /** Estat compartit entre el servei de connexió i la pantalla. */

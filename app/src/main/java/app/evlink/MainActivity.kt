@@ -288,8 +288,9 @@ fun HomeScreen() {
                 Modifier.weight(1f),
             )
             Tile(
-                "Autonomia (estimada)",
-                s.soc?.let { "~${(it * 0.9).toInt()} km" } ?: "—",
+                "Autonomia",
+                Protocol.rangeKm(s.rangeTenths)?.let { String.format(Locale("ca"), "%.0f km", it) }
+                    ?: s.soc?.let { "~${(it * 0.9).toInt()} km" } ?: "—",
                 Modifier.weight(1f),
             )
         }
@@ -310,12 +311,12 @@ fun HomeScreen() {
             }
             Column(Modifier.weight(1f)) {
                 Tile(
-                    "Marxa (provisional)",
-                    Protocol.gearLabel(s.gearRaw),
+                    "Mode (deduït)",
+                    Protocol.modeGuess(s.rangeTenths, s.soc),
                     Modifier.fillMaxWidth(),
                 )
                 Text(
-                    s.gearRaw?.let { "valor $it" } ?: "",
+                    "Segons l'autonomia que dona la moto",
                     color = Muted, fontSize = 11.sp, modifier = Modifier.padding(start = 6.dp, top = 4.dp),
                 )
             }

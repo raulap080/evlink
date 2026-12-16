@@ -248,7 +248,7 @@ class BleClient(private val ctx: Context, private val scope: CoroutineScope) {
                 BikeRepo.update {
                     it.copy(
                         soc = st.socPercent, odoKm = st.odoKm, temps = st.temps, unknown = st.unknown,
-                        gearRaw = st.unknown["b33-34"],
+                        rangeTenths = st.unknown["b33-34"],
                         lastStatusMs = System.currentTimeMillis(),
                         lastFrameHex = Protocol.toHex(st.raw, 48),
                     )

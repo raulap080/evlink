@@ -129,15 +129,23 @@ object Protocol {
     }
 
     /**
-     * Marxa P/D (PROVISIONAL): el camp u16 dels bytes 33-34 val ~800 amb la P posada
-     * (785 al 86 %, 793 al 87 %, 801 al 88 %) i ~1554 un cop treta (provat en mode ECO).
-     * Falta confirmar la prova inversa i els modes SPORT/NORMAL.
+     * Autonomia que calcula la moto (km), en dècimes de km als bytes 33-34. Confirmat amb la TFT:
+     * 785 -> 78 km, 1211 -> 121 km, 1554 -> 155 km. Depèn del mode (SPORT/NORMAL/ECO).
      */
-    fun gearLabel(raw: Int?): String = when {
-        raw == null -> "—"
-        raw < 1000 -> "P"
-        raw >= 1400 -> "D"
-        else -> "…"
+    fun rangeKm(tenths: Int?): Double? = tenths?.let { it / 10.0 }
+
+    /**
+     * Mode deduït (PROVISIONAL) de l'autonomia per cada % de bateria: ~0,91 km/% SPORT,
+     * ~1,41 NORMAL, ~1,81 ECO (mesurat al 86 %). Amb la P posada la moto dona el valor de SPORT.
+     */
+    fun modeGuess(tenths: Int?, soc: Int?): String {
+        if (tenths == null || soc == null || soc < 10) return "—"
+        val perPct = tenths / 10.0 / soc
+        return when {
+            perPct < 1.15 -> "SPORT / P"
+            perPct < 1.6 -> "NORMAL"
+            else -> "ECO"
+        }
     }
 
     fun toHex(b: ByteArray, max: Int = Int.MAX_VALUE): String {

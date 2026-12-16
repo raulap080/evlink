@@ -72,11 +72,12 @@ class ProtocolTest {
     }
 
     @Test
-    fun gearLabelFromRawValue() {
-        assertEquals("P", Protocol.gearLabel(785))
-        assertEquals("P", Protocol.gearLabel(801))
-        assertEquals("D", Protocol.gearLabel(1554))
-        assertEquals("…", Protocol.gearLabel(1211))
-        assertEquals("—", Protocol.gearLabel(null))
+    fun rangeAndModeFromRawValue() {
+        assertEquals(78.5, Protocol.rangeKm(785)!!, 0.001)
+        assertEquals(155.4, Protocol.rangeKm(1554)!!, 0.001)
+        assertEquals("SPORT / P", Protocol.modeGuess(785, 86))
+        assertEquals("NORMAL", Protocol.modeGuess(1211, 86))
+        assertEquals("ECO", Protocol.modeGuess(1554, 86))
+        assertEquals("—", Protocol.modeGuess(null, 86))
     }
 }
