@@ -255,6 +255,12 @@ fun Tile(label: String, value: String, modifier: Modifier = Modifier) {
 }
 
 @Composable
+fun appVersion(): String {
+    val ctx = androidx.compose.ui.platform.LocalContext.current
+    return remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" }
+}
+
+@Composable
 fun HomeScreen() {
     val s by BikeRepo.state.collectAsStateWithLifecycle()
     val ctx = LocalContext.current
@@ -307,7 +313,7 @@ fun HomeScreen() {
             }
         }
         Text(
-            "App independent. No és oficial ni pertany a cap fabricant.",
+            "App independent. No és oficial ni pertany a cap fabricant.  ·  Versió ${appVersion()}",
             color = Muted, fontSize = 12.sp, textAlign = TextAlign.Center, modifier = Modifier.fillMaxWidth(),
         )
     }
@@ -335,7 +341,7 @@ fun SettingsScreen() {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        Text("Ajustos", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Ajustos · v${appVersion()}", fontSize = 24.sp, fontWeight = FontWeight.Bold)
 
         if (!perms) {
             Card {
@@ -452,9 +458,7 @@ fun DataScreen() {
             .padding(20.dp),
         verticalArrangement = Arrangement.spacedBy(16.dp),
     ) {
-        val ctx = androidx.compose.ui.platform.LocalContext.current
-        val ver = remember { runCatching { ctx.packageManager.getPackageInfo(ctx.packageName, 0).versionName }.getOrNull() ?: "?" }
-        Text("Dades · v$ver", fontSize = 24.sp, fontWeight = FontWeight.Bold)
+        Text("Dades · v${appVersion()}", fontSize = 24.sp, fontWeight = FontWeight.Bold)
         Card {
             Text("Camps sense identificar", fontWeight = FontWeight.SemiBold)
             Spacer(Modifier.height(6.dp))
@@ -466,6 +470,13 @@ fun DataScreen() {
                 Spacer(Modifier.height(8.dp))
                 Text(s.lastFrameHex, fontFamily = FontFamily.Monospace, fontSize = 11.sp, color = Muted)
             }
+        }
+        Card {
+            Text("Canvis detectats", fontWeight = FontWeight.SemiBold)
+            Text("Bytes de la trama d'estat que canvien (sense temperatures)", color = Muted, fontSize = 12.sp)
+            Spacer(Modifier.height(6.dp))
+            if (s.changes.isEmpty()) Text("Cap canvi encara.", color = Muted, fontSize = 13.sp)
+            s.changes.forEach { Text(it, fontFamily = FontFamily.Monospace, fontSize = 12.sp, color = Muted) }
         }
         Card {
             Text("Trames rebudes (${s.rxCount})", fontWeight = FontWeight.SemiBold)

@@ -31,7 +31,7 @@ class BleClient(private val ctx: Context, private val scope: CoroutineScope) {
     companion object {
         val SERVICE_UUID: UUID = UUID.fromString("0000fff0-0000-1000-8000-00805f9b34fb")
         val CCCD_UUID: UUID = UUID.fromString("00002902-0000-1000-8000-00805f9b34fb")
-        const val POLL_MS = 6000L
+        const val POLL_MS = 3000L
         const val SILENCE_MS = 25000L
     }
 
@@ -205,6 +205,24 @@ class BleClient(private val ctx: Context, private val scope: CoroutineScope) {
         }
     }
 
+    private var prevStatus: ByteArray? = null
+
+    /** Bytes que són temperatures, soroll analògic (28-29) o la suma de control: no els marquem com a canvis. */
+    private val noisy = setOf(10, 11, 15, 16, 17, 18, 28, 29)
+
+    private fun diffStatus(raw: ByteArray) {
+        val prev = prevStatus
+        prevStatus = raw.copyOf()
+        if (prev == null || prev.size != raw.size) return
+        val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
+        val out = mutableListOf<String>()
+        for (i in 0 until raw.size - 1) {
+            if (i in noisy) continue
+            if (prev[i] != raw[i]) out.add("$t b$i ${String.format("%02x", prev[i].toInt() and 0xff)}→${String.format("%02x", raw[i].toInt() and 0xff)}")
+        }
+        if (out.isNotEmpty()) BikeRepo.update { it.copy(changes = (out.reversed() + it.changes).take(40)) }
+    }
+
     private fun onData(value: ByteArray) {
         lastRxMs = System.currentTimeMillis()
         for (f in stream.feed(value)) {
@@ -216,6 +234,7 @@ class BleClient(private val ctx: Context, private val scope: CoroutineScope) {
             BikeRepo.update { it.copy(frames = it.frames + (key to "$t $hex"), rxCount = it.rxCount + 1) }
             if (f.cmd == Protocol.CMD_STATUS && f.version == 2) {
                 val st = Protocol.decodeStatus(f) ?: continue
+                diffStatus(f.raw)
                 BikeRepo.update {
                     it.copy(
                         soc = st.socPercent, odoKm = st.odoKm, temps = st.temps, unknown = st.unknown,

@@ -20,6 +20,7 @@ data class BikeState(
     /** Última trama rebuda de cada tipus (versió/ordre/longitud), amb hora. */
     val frames: Map<String, String> = emptyMap(),
     val rxCount: Int = 0,
+    val changes: List<String> = emptyList(),
 )
 
 /** Estat compartit entre el servei de connexió i la pantalla. */
