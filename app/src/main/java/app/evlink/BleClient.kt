@@ -211,7 +211,8 @@ class BleClient(private val ctx: Context, private val scope: CoroutineScope) {
             val t = java.text.SimpleDateFormat("HH:mm:ss", java.util.Locale.getDefault()).format(java.util.Date())
             val hex = maskVin(Protocol.toHex(f.raw))
             val key = "v${f.version} cmd ${String.format("%02x", f.cmd)} len ${f.raw.size}"
-            BikeRepo.rxAdd("$t $key $hex")
+            // Els "batecs" (v1 cmd 51) arriben 2-3 cops per segon: no els desem a la cua perquè no la saturin
+            if (!(f.version == 1 && f.cmd == 0x51)) BikeRepo.rxAdd("$t $key $hex")
             BikeRepo.update { it.copy(frames = it.frames + (key to "$t $hex"), rxCount = it.rxCount + 1) }
             if (f.cmd == Protocol.CMD_STATUS && f.version == 2) {
                 val st = Protocol.decodeStatus(f) ?: continue
