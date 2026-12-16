@@ -33,7 +33,7 @@ object BikeRepo {
     @Synchronized
     fun rxAdd(line: String) {
         rx.addLast(line)
-        while (rx.size > 400) rx.removeFirst()
+        while (rx.size > 2000) rx.removeFirst()
     }
 
     @Synchronized
@@ -42,7 +42,7 @@ object BikeRepo {
     /** Afegeix una línia al registre de canvis (més recent primer). */
     fun addChanges(lines: List<String>) {
         if (lines.isEmpty()) return
-        _state.update { it.copy(changes = (lines.reversed() + it.changes).take(150)) }
+        _state.update { it.copy(changes = (lines.reversed() + it.changes).take(1500)) }
     }
 
     /** Marca manual de l'usuari ("P posada", "SPORT"…) dins el registre de canvis. */
